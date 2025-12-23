@@ -1,0 +1,7 @@
+fastapi==0.95.1
+uvicorn[standard]==0.22.0
+pydantic==1.10.9
+aiofiles==23.1.0
+pdfplumber==0.7.6
+python-multipart==0.0.6
+typing_extensions==4.8.0
