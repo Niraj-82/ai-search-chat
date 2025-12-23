@@ -17,6 +17,7 @@ Clean, minimal, demo-ready UI with dark mode support
 This project focuses on streaming correctness, clean architecture, and developer-friendly design, rather than over-engineering.
 
 ✨ Key Features
+
 🔹 Chat Experience
 
 Perplexity-style minimal chat UI
