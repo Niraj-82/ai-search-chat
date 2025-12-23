@@ -55,6 +55,7 @@ Modular PDF handling logic
 Clean separation of API, worker, and utilities
 
 🏗️ Tech Stack
+
 Frontend
 
 Next.js 14 (App Router)
@@ -113,6 +114,7 @@ Pydantic for request/response models
 └── docker-compose.yml
 
 🚀 Running the Project Locally
+
 🔹 Backend Setup (FastAPI)
 cd backend
 python -m venv venv
