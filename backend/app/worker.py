@@ -20,29 +20,23 @@ async def enqueue_job(payload: Dict[str, Any]) -> str:
 
 
 async def job_processor():
-    """
-    Single background worker.
-    In production, this can be replaced with Redis + Celery/RQ.
-    """
     while True:
         job_id = await JOB_QUEUE.get()
         JOBS[job_id]["status"] = "running"
         payload = JOBS[job_id]["payload"]
 
         async def generator() -> AsyncGenerator[Dict[str, Any], None]:
-            # Step 1: Tool call – searching
-            yield {"type": "tool_call", "text": "🔍 Searching documents..."}
+            yield {"type": "tool_call", "text": " Searching documents..."}
             await asyncio.sleep(0.7)
 
             citation = None
-            pdf_meta = None
 
             if payload.get("pdf_id"):
                 try:
                     pdf_meta = register_pdf(payload["pdf_id"])
                     yield {
                         "type": "tool_call",
-                        "text": f"📄 Reading PDF ({pdf_meta['page_count']} pages)"
+                        "text": f" Reading PDF ({pdf_meta['page_count']} pages)"
                     }
                     await asyncio.sleep(0.6)
 
@@ -54,14 +48,28 @@ async def job_processor():
                         "snippet": pdf_meta["pages_text"][page][:200]
                     }
                 except Exception as e:
-                    yield {"type": "tool_call", "text": f"⚠️ PDF error: {e}"}
+                    yield {"type": "tool_call", "text": f" PDF error: {e}"}
 
-            # Step 2: Stream answer
-            answer_parts = [
-                "Here’s a clear answer to your question.",
-                "This system uses Server-Sent Events to stream responses in real time.",
-                "Each step (searching, reading, citing) is sent incrementally."
-            ]
+            query = payload.get("query", "").lower()
+
+            if "background" in query:
+                answer_parts = [
+                    "Here’s a clear answer to your question.",
+                    "The background section explains the purpose of this demo document.",
+                    "It describes how citation-based question answering works and how users can navigate documents using page-level references."
+                ]
+            elif "conclusion" in query:
+                answer_parts = [
+                    "Here’s a clear answer to your question.",
+                    "The conclusion summarizes the goal of the document.",
+                    "It highlights how AI systems can provide transparent answers that link directly to their source material."
+                ]
+            else:
+                answer_parts = [
+                    "Here’s a clear answer to your question.",
+                    "This document is a demo PDF created to showcase citation-based question answering.",
+                    "It contains an overview, a background section, and a conclusion to demonstrate page-level navigation and citations."
+                ]
 
             for i, part in enumerate(answer_parts):
                 if i == 1 and citation:
@@ -69,25 +77,24 @@ async def job_processor():
                 yield {"type": "text", "text": part}
                 await asyncio.sleep(0.5)
 
-            # Step 3: Generative UI
+            if citation:
+                yield {
+                    "type": "citation",
+                    "citation": citation
+                }
+
             yield {
                 "type": "ui_component",
                 "component": {
                     "kind": "info_card",
                     "title": "Execution Summary",
                     "items": [
-                        {"k": "Latency", "v": "Low"},
-                        {"k": "Streaming", "v": "Enabled"}
+                        {"k": "Streaming", "v": "Enabled"},
+                        {"k": "Citations", "v": "Page-level"},
+                        {"k": "Latency", "v": "Low"}
                     ]
                 }
             }
-
-            if citation and pdf_meta:
-                yield {
-                    "type": "citation",
-                    "citation": citation,
-                    "pdf_meta": pdf_meta
-                }
 
             yield {"type": "done"}
 

@@ -30,6 +30,7 @@ type ChatStore = {
 
   addMessage: (m: Partial<Message> & { append?: boolean; finalize?: boolean }) => string;
   addToolStep: (msgId: string, step: string) => void;
+  addCitationToLastAssistant: (citation: any) => void;
   openPdf: (pdfId: string, page?: number) => void;
   closePdf: () => void;
 };
@@ -41,14 +42,12 @@ export const useChatStore = create<ChatStore>((set, get) => ({
   addMessage: (m) => {
     const messages = get().messages;
 
-    // Append to streaming assistant message
     if (m.append) {
       const last = messages[messages.length - 1];
       if (last && last.role === "assistant" && last.streaming) {
         const updated = { ...last };
 
         if (m.text) updated.text = (updated.text || "") + " " + m.text;
-        if (m.citations) updated.citations = [...(updated.citations || []), ...m.citations];
         if (m.ui) updated.ui = m.ui;
         if (m.finalize) updated.streaming = false;
 
@@ -76,30 +75,47 @@ export const useChatStore = create<ChatStore>((set, get) => ({
     return id;
   },
 
-addToolStep: (msgId, step) => {
-  set((state) => ({
-    messages: state.messages.map((m) => {
-      if (m.id !== msgId) return m;
+  addToolStep: (msgId, step) => {
+    set((state) => ({
+      messages: state.messages.map((m) => {
+        if (m.id !== msgId) return m;
 
-      const previousSteps = m.tool_steps ?? [];
+        const previousSteps = m.tool_steps ?? [];
 
-      return {
-        ...m,
-        tool_steps: [
-          ...previousSteps.map((s) => ({
-            ...s,
-            status: "done" as const,
-          })),
-          {
-            step,
-            status: "pending" as const,
-          },
-        ],
-      };
-    }),
-  }));
-},
+        return {
+          ...m,
+          tool_steps: [
+            ...previousSteps.map((s) => ({
+              ...s,
+              status: "done" as const,
+            })),
+            {
+              step,
+              status: "pending" as const,
+            },
+          ],
+        };
+      }),
+    }));
+  },
 
+  addCitationToLastAssistant: (citation) => {
+    set((state) => {
+      const messages = [...state.messages];
+
+      for (let i = messages.length - 1; i >= 0; i--) {
+        if (messages[i].role === "assistant") {
+          messages[i] = {
+            ...messages[i],
+            citations: [...(messages[i].citations ?? []), citation],
+          };
+          break;
+        }
+      }
+
+      return { messages };
+    });
+  },
 
   openPdf: (pdfId, page) =>
     set({ pdfViewer: { isOpen: true, pdfId, page } }),

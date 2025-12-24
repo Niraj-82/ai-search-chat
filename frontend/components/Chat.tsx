@@ -10,9 +10,13 @@ export default function Chat() {
   const [isTyping, setIsTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  const { messages, addMessage, addToolStep } = useChatStore();
+  const {
+    messages,
+    addMessage,
+    addToolStep,
+    addCitationToLastAssistant,
+  } = useChatStore();
 
-  // Auto-scroll to bottom on new messages
   useEffect(() => {
     scrollRef.current?.scrollTo({
       top: scrollRef.current.scrollHeight,
@@ -20,13 +24,15 @@ export default function Chat() {
     });
   }, [messages]);
 
-  // -------- API Mutation --------
   const mutation = useMutation({
     mutationFn: async (query: string) => {
       const res = await fetch("http://localhost:8000/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query }),
+       body: JSON.stringify({
+               query,
+               pdf_id: "demo_document.pdf"
+              }),
       });
 
       if (!res.ok) {
@@ -63,7 +69,7 @@ export default function Chat() {
             break;
 
           case "citation":
-            addMessage({ citations: [payload.citation], append: true });
+            addCitationToLastAssistant(payload.citation);
             break;
 
           case "done":
@@ -81,7 +87,6 @@ export default function Chat() {
     },
   });
 
-  // -------- Submit Handler --------
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim() || isTyping) return;
@@ -96,20 +101,14 @@ export default function Chat() {
 
   return (
     <div className="flex flex-col h-full bg-gray-50 dark:bg-gray-900 transition-colors">
-      {/* Header */}
       <div className="h-14 border-b bg-white dark:bg-gray-800 flex items-center px-6">
         <h1 className="font-semibold text-gray-700 dark:text-gray-200">
           AI Search Assistant
         </h1>
       </div>
 
-      {/* Chat Area */}
-      <div
-        ref={scrollRef}
-        className="flex-1 overflow-y-auto px-4 py-6"
-      >
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-6">
         {isEmpty ? (
-          /* Empty State */
           <div className="h-full flex flex-col items-center justify-center text-center text-gray-400 dark:text-gray-500">
             <h2 className="text-2xl font-semibold mb-3">
               Ask anything
@@ -124,7 +123,6 @@ export default function Chat() {
               <Message key={msg.id} message={msg} />
             ))}
 
-            {/* Typing dots animation */}
             {isTyping && (
               <div className="flex items-center gap-2 text-gray-400 text-sm ml-2">
                 <span className="w-2 h-2 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.3s]" />
@@ -136,7 +134,6 @@ export default function Chat() {
         )}
       </div>
 
-      {/* Input Area */}
       <form
         onSubmit={handleSubmit}
         className="border-t bg-white dark:bg-gray-800 px-4 py-3"
